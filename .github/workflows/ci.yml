@@ -1,0 +1,47 @@
+name: Repository Quality & Tests CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js (for Frida JS syntax validation)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install PyYAML for strict YAML verification
+        run: pip install pyyaml
+
+      - name: Verify Markdown links, YAML, JS, Python syntax & print stats
+        run: python3 scripts/verify_repo.py --stats
+
+      - name: Run IPA & Mach-O static analysis unit tests
+        run: python3 -m unittest discover -s 04-iOS安全工具/scripts -p "test_*.py" -v
+
+      - name: Run iOS SAST, SBOM & Privacy API auditor unit tests
+        run: python3 -m unittest discover -s 06-iOS代码审计/scripts -p "test_*.py" -v
+
+      - name: Run sysdiagnose forensic triage unit tests
+        run: python3 -m unittest discover -s 07-iOS病毒分析/scripts -p "test_*.py" -v
+
+      - name: Run Unified CLI & KB search unit tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
+
+      - name: Verify SAST positive/negative test fixtures end-to-end
+        run: |
+          python3 06-iOS代码审计/scripts/ios_sast_scan.py 06-iOS代码审计/rules/tests/secure_sample.swift --fail-on-error
+          python3 06-iOS代码审计/scripts/ios_sast_scan.py 06-iOS代码审计/rules/tests/secure_sample.m --fail-on-error

@@ -1,0 +1,614 @@
+rules:
+  # ============================================================================
+  # MASVS-CRYPTO: Cryptography & Key Management (11 rules)
+  # ============================================================================
+  - id: ios-weak-hash-md5-sha1-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到使用已被密码学淘汰的弱哈希算法 (MD5/SHA1)。请升级为 CryptoKit 中的 SHA256 或 SHA512。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-328: Use of Weak Hash"
+    pattern-either:
+      - pattern: CC_MD5(...)
+      - pattern: CC_SHA1(...)
+      - pattern: Insecure.MD5.hash(...)
+      - pattern: Insecure.SHA1.hash(...)
+
+  - id: ios-weak-hash-md5-sha1-objc
+    languages: [c]
+    severity: WARNING
+    message: >
+      检测到 Objective-C/C 代码中使用弱哈希算法 (CC_MD5 / CC_SHA1)。若用于完整性校验或签名，请迁移至 CC_SHA256 / CC_SHA512。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-328: Use of Weak Hash"
+    pattern-either:
+      - pattern: CC_MD5(...)
+      - pattern: CC_SHA1(...)
+
+  - id: ios-weak-cipher-des-rc4-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到使用不安全或已淘汰的对称加密算法 (DES / 3DES / RC4 / RC2)。请迁移至 CryptoKit 中的 AES.GCM 或 ChaChaPoly。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    pattern-regex: '\bkCCAlgorithm(?:DES|3DES|RC4|RC2)\b'
+
+  - id: ios-weak-cipher-des-rc4-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      检测到 Objective-C/C 中调用已淘汰的对称加密算法 (kCCAlgorithmDES / 3DES / RC4 / RC2)。请升级为 AES-256-GCM。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    pattern-regex: '\bkCCAlgorithm(?:DES|3DES|RC4|RC2)\b'
+
+  - id: ios-aes-ecb-mode-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到对称加密使用不安全的 ECB 模式 (kCCOptionECBMode)。ECB 模式无法隐藏明文块规律，请改用 AES-GCM (CryptoKit.AES.GCM) 或带随机 IV 的 CBC+HMAC。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    pattern-regex: '\bkCCOptionECBMode\b'
+
+  - id: ios-aes-ecb-mode-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      检测到 Objective-C/C 中对称加密使用 ECB 模式 (kCCOptionECBMode)，存在块重放与密文模式泄露风险。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    pattern-regex: '\bkCCOptionECBMode\b'
+
+  - id: ios-insecure-random-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到使用非密码学安全的伪随机数函数 (rand/random/drand48)。生成密钥、IV、Nonce 或 Token 时请使用 SecRandomCopyBytes 或 SystemRandomNumberGenerator。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-338: Use of Cryptographically Weak PRNG"
+    pattern-either:
+      - pattern: rand()
+      - pattern: random()
+      - pattern: drand48()
+
+  - id: ios-insecure-random-objc
+    languages: [c]
+    severity: WARNING
+    message: >
+      检测到 C/Objective-C 使用非密码学安全随机数函数 (rand / random)。安全凭据生成请改用 SecRandomCopyBytes 或 arc4random_buf。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-338: Use of Cryptographically Weak PRNG"
+    pattern-either:
+      - pattern: rand()
+      - pattern: random()
+
+  - id: ios-hardcoded-pem-private-key
+    languages: [generic]
+    severity: ERROR
+    message: >
+      检测到源码中疑似硬编码 PEM 私钥。私钥严禁内置于客户端，请立即轮换并移至安全后端服务。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-2
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+    pattern-regex: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'
+
+  - id: ios-hardcoded-cloud-access-key
+    languages: [generic]
+    severity: ERROR
+    message: >
+      检测到源码或配置中疑似硬编码云服务商 AccessKey (AWS AKIA / 阿里云 LTAI)。请立即轮换并切换为短期 STS 令牌。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-2
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+    pattern-regex: '\b(?:AKIA[0-9A-Z]{16}|LTAI[0-9A-Za-z]{16,22})\b'
+
+  - id: ios-rsa-weak-padding-pkcs1-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到使用老旧的 RSA PKCS#1 v1.5 加密填充 (rsaEncryptionPKCS1)，建议升级为 OAEP SHA-256 (rsaEncryptionOAEPSHA256)。
+    metadata:
+      category: security
+      masvs: MASVS-CRYPTO-1
+      cwe: "CWE-780: Use of RSA Algorithm without OAEP"
+    pattern-regex: '\brsaEncryptionPKCS1\b'
+
+  # ============================================================================
+  # MASVS-STORAGE: Data Storage & Privacy (14 rules)
+  # ============================================================================
+  - id: ios-keychain-accessible-always-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      Keychain 保护级别设置过宽 (kSecAttrAccessibleAlways / AlwaysThisDeviceOnly)，设备锁屏状态下仍可被提取。请改为 kSecAttrAccessibleWhenUnlockedThisDeviceOnly。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-522: Insufficiently Protected Credentials"
+    pattern-regex: '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b'
+
+  - id: ios-keychain-accessible-always-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      Objective-C Keychain 权限配置过宽 (kSecAttrAccessibleAlways*)，请升级为 kSecAttrAccessibleWhenUnlockedThisDeviceOnly。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-522: Insufficiently Protected Credentials"
+    pattern-regex: '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b'
+
+  - id: ios-keychain-icloud-sync-sensitive-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到开启 Keychain iCloud 跨设备同步 (kSecAttrSynchronizable = true)。高敏会话凭证或设备绑定密钥应禁用跨设备同步并使用 ThisDeviceOnly。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-522: Insufficiently Protected Credentials"
+    pattern-regex: 'kSecAttrSynchronizable[^,\n]+:\s*(?:true|kCFBooleanTrue)'
+
+  - id: ios-file-protection-none-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到显式关闭了文件数据保护级别 (FileProtectionType.none / NSFileProtectionNone)。敏感文件应使用 .complete 或 .completeUnlessOpen。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-311: Missing Encryption of Sensitive Data"
+    pattern-either:
+      - pattern: FileProtectionType.none
+      - pattern: NSFileProtectionNone
+
+  - id: ios-userdefaults-sensitive-key-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      疑似向未加密的 UserDefaults 明文写入敏感凭证（如 password/token/secret/apiKey）。敏感凭据必须存储于受保护的 Keychain 中。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-312: Cleartext Storage of Sensitive Information"
+    pattern-regex: 'UserDefaults\.standard\.set\([^,\n]+,\s*forKey:\s*"[^"]*(?:password|passwd|token|secret|apikey|api_key|privateKey|session)[^"]*"\)'
+
+  - id: ios-userdefaults-sensitive-key-objc
+    languages: [c]
+    severity: WARNING
+    message: >
+      Objective-C 代码疑似向 NSUserDefaults 明文存储敏感凭据，请迁移至 Keychain。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-312: Cleartext Storage of Sensitive Information"
+    pattern-regex: 'standardUserDefaults\]\s*setObject:[^\n]+forKey:@"(?:[^"]*(?:password|passwd|token|secret|session)[^"]*)"'
+
+  - id: ios-swiftui-appstorage-sensitive-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      SwiftUI @AppStorage 底层存储于明文 UserDefaults，疑似存放密码/Token/密钥。敏感凭据请迁移至 Keychain。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-312: Cleartext Storage of Sensitive Information"
+    pattern-regex: '@AppStorage\(\s*"[^"]*(?:password|passwd|token|secret|apikey|session|pin)[^"]*"\s*\)'
+
+  - id: ios-pasteboard-global-write-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      直接写入全局 UIPasteboard.general.string 会长期驻留剪切板并可能通过 Handoff 同步至其他设备。如涉及敏感文本，请使用 setItems(_:options:) 并配置 .localOnly 与 .expirationDate。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+    pattern: UIPasteboard.general.string = $VAL
+
+  - id: ios-sensitive-logging-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到可能输出敏感信息的调试日志调用。请确保 Release 构建通过编译条件剥离调试日志，或对 os.Logger 敏感插值使用 privacy: .private。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+    pattern-regex: '\b(?:print|debugPrint|NSLog)\([^\n]*(?:password|token|secret|authorization|cookie|session)[^\n]*\)'
+
+  - id: ios-oslog-public-sensitive-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到 os.Logger 将疑似敏感变量显式标记为 privacy: .public，将在生产设备系统日志中明文暴露。请改为 privacy: .private。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+    pattern-regex: '\\\([^)]*(?:password|token|secret|cookie|session)[^)]*privacy:\s*\.public\s*\)'
+
+  - id: ios-sqlite-unencrypted-open
+    languages: [c, swift]
+    severity: INFO
+    message: >
+      检测到直接调用原生 sqlite3_open / sqlite3_open_v2。如数据库保存用户隐私或业务敏感记录，请确认已启用 SQLCipher 加密与 FileProtectionType.complete。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-311: Missing Encryption of Sensitive Data"
+    pattern-either:
+      - pattern: sqlite3_open(...)
+      - pattern: sqlite3_open_v2(...)
+
+  - id: ios-realm-unencrypted-config-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到未传参初始化默认 Realm()。如存储敏感业务数据，请在 Realm.Configuration 中配置来自 Keychain 的 64 字节 encryptionKey。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-1
+      cwe: "CWE-311: Missing Encryption of Sensitive Data"
+    pattern: try Realm()
+
+  - id: ios-urlcache-disk-capacity-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到显式配置了磁盘 URLCache，敏感 HTTPS 接口响应可能落盘至 Cache.db。请确认敏感会话请求已设置 urlCache = nil 或 no-store。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-524: Use of Cache Containing Sensitive Information"
+    pattern-regex: '\bURLCache\s*\([^)]*diskCapacity\s*:\s*[1-9]\d*'
+
+  - id: ios-uitextfield-autocorrection-sensitive
+    languages: [swift]
+    severity: INFO
+    message: >
+      敏感输入框建议同时启用 isSecureTextEntry = true 与 autocorrectionType = .no，防止输入内容进入系统键盘动态词库缓存。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-524: Use of Cache Containing Sensitive Information"
+    pattern-regex: '\b(?:password|pin|passcode|otp)\w*\.autocorrectionType\s*=\s*\.yes\b'
+
+  # ============================================================================
+  # MASVS-NETWORK: Network Communication Security (10 rules)
+  # ============================================================================
+  - id: ios-ats-allows-arbitrary-loads-plist
+    languages: [generic]
+    paths:
+      include:
+        - "*Info.plist"
+    severity: ERROR
+    message: >
+      Info.plist 中启用了 NSAllowsArbitraryLoads，全局放行明文 HTTP 流量。请移除全局例外并强制使用 HTTPS (TLS 1.2+)。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-319: Cleartext Transmission of Sensitive Information"
+    pattern-regex: '<key>NSAllowsArbitraryLoads</key>\s*<true\s*/>'
+
+  - id: ios-ats-arbitrary-loads-webview-plist
+    languages: [generic]
+    paths:
+      include:
+        - "*Info.plist"
+    severity: WARNING
+    message: >
+      Info.plist 启用了 NSAllowsArbitraryLoadsInWebContent，允许 WebView 加载明文 HTTP 资源。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-319: Cleartext Transmission of Sensitive Information"
+    pattern-regex: '<key>NSAllowsArbitraryLoadsInWebContent</key>\s*<true\s*/>'
+
+  - id: ios-itunes-file-sharing-enabled-plist
+    languages: [generic]
+    paths:
+      include:
+        - "*Info.plist"
+    severity: WARNING
+    message: >
+      Info.plist 开启了 UIFileSharingEnabled，允许通过 Finder/iTunes 直接访问沙盒 Documents 目录。请核查是否确有业务需要并确保无敏感数据落盘。
+    metadata:
+      category: security
+      masvs: MASVS-STORAGE-2
+      cwe: "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+    pattern-regex: '<key>UIFileSharingEnabled</key>\s*<true\s*/>'
+
+  - id: ios-entitlements-get-task-allow
+    languages: [generic]
+    paths:
+      include:
+        - "*.entitlements"
+    severity: ERROR
+    message: >
+      Entitlements 配置文件包含 get-task-allow = true，请确保生产 Release 构建配置严禁启用该调试权限。
+    metadata:
+      category: security
+      masvs: MASVS-RESILIENCE-2
+      cwe: "CWE-489: Active Debug Code"
+    pattern-regex: '<key>get-task-allow</key>\s*<true\s*/>'
+
+  - id: ios-urlsession-trust-all-certs-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      在 URLSession 认证质询中直接构造 URLCredential(trust: serverTrust) 并放行，可能彻底绕过 TLS 证书链与域名校验。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-295: Improper Certificate Validation"
+    patterns:
+      - pattern: |
+          completionHandler(.useCredential, URLCredential(trust: $TRUST))
+
+  - id: ios-urlsession-trust-all-certs-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      Objective-C URLSession 质询回调疑似无条件信任 serverTrust，请验证是否先完成 SecTrustEvaluateWithError 与公钥固定校验。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-295: Improper Certificate Validation"
+    pattern-regex: 'credentialForTrust:\s*challenge\.protectionSpace\.serverTrust'
+
+  - id: ios-alamofire-disabled-trust-evaluator-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到使用 Alamofire DisabledTrustEvaluator，将完全禁用目标域名的 TLS 证书校验，存在中间人劫持高危风险。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-295: Improper Certificate Validation"
+    pattern: DisabledTrustEvaluator(...)
+
+  - id: ios-afnetworking-allow-invalid-certs-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      检测到 AFNetworking 开启 allowInvalidCertificates = YES 或关闭 validatesDomainName = NO，将导致 HTTPS 证书校验失效。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-295: Improper Certificate Validation"
+    pattern-regex: '\b(?:allowInvalidCertificates\s*=\s*YES|validatesDomainName\s*=\s*NO)\b'
+
+  - id: ios-sectrust-anchor-only-false-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      SecTrustSetAnchorCertificatesOnly 设置为 false，系统内置 CA 仍可签发受信任证书从而削弱自定义锚点校验。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-295: Improper Certificate Validation"
+    pattern: SecTrustSetAnchorCertificatesOnly($TRUST, false)
+
+  - id: ios-cookie-missing-secure-flag-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到创建非 Secure 标记的 HTTPCookie，敏感 Cookie 应强制启用 Secure 属性防止明文泄露。
+    metadata:
+      category: security
+      masvs: MASVS-NETWORK-1
+      cwe: "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+    pattern-regex: 'HTTPCookiePropertyKey\.secure\s*:\s*(?:false|"FALSE")'
+
+  # ============================================================================
+  # MASVS-PLATFORM: Platform Interaction & WebView Security (7 rules)
+  # ============================================================================
+  - id: ios-deprecated-uiwebview-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到使用已废弃的 UIWebView。请迁移至具备独立进程沙盒隔离的 WKWebView。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-477: Use of Obsolete Function"
+    pattern: UIWebView(...)
+
+  - id: ios-deprecated-uiwebview-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      Objective-C 代码检测到已废弃的 UIWebView，请迁移至 WKWebView。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-477: Use of Obsolete Function"
+    pattern-regex: '\bUIWebView\b'
+
+  - id: ios-wkwebview-allow-file-access-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到为 WKWebView 开启了 allowFileAccessFromFileURLs 或 allowUniversalAccessFromFileURLs，恶意本地 HTML 可能借此跨域读取沙盒内敏感文件。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+    pattern-regex: 'setValue\(\s*(?:true|@YES)\s*,\s*forKey:\s*"(?:allowFileAccessFromFileURLs|allowUniversalAccessFromFileURLs)"\s*\)'
+
+  - id: ios-wkwebview-javascript-eval-interpolation-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      WKWebView evaluateJavaScript 存在字符串插值拼接，若拼接内容来自外部输入或 URL 参数极易引发 DOM XSS。请先使用 JSONSerialization 严格序列化转义参数。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-79: Cross-site Scripting (XSS)"
+    pattern-regex: '\.evaluateJavaScript\("[^"]*\\\([^)]+\)[^"]*"'
+
+  - id: ios-wkwebview-script-message-handler-audit-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到注册 WKWebView JSBridge (add(_:name:))。请务必在 didReceive 中校验 message.frameInfo.isMainFrame 与 securityOrigin.host 是否属于 HTTPS 受信任白名单域名。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-346: Origin Validation Error"
+    pattern: '$UCC.add($HANDLER, name: $NAME)'
+
+  - id: ios-wkwebview-url-scheme-handler-audit-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到自定义 WKURLSchemeHandler。请确保对传入路径做规范化目录遍历校验，防止本地沙盒任意文件读取。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-2
+      cwe: "CWE-22: Path Traversal"
+    pattern: '$CFG.setURLSchemeHandler($HANDLER, forURLScheme: $SCHEME)'
+
+  - id: ios-openurl-handler-validation-reminder-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到 URL Scheme 外部入口回调。请确保对 url.host 与 queryItems 执行严格白名单验证，禁止直接加载外部传入的任意 WebView URL。
+    metadata:
+      category: security
+      masvs: MASVS-PLATFORM-1
+      cwe: "CWE-939: Improper Authorization in Handler for Custom URL Scheme"
+    pattern-regex: 'func\s+(?:application\([^)]*open\s+url:|scene\([^)]*openURLContexts\s+)'
+
+  # ============================================================================
+  # MASVS-AUTH: Authentication & Local Biometrics (2 rules)
+  # ============================================================================
+  - id: ios-biometrics-boolean-only-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到使用 LAContext.evaluatePolicy 进行本地生物识别校验。对于高敏感业务（如支付、解锁密钥），请确保配合 Keychain SecAccessControl (.biometryCurrentSet) 在硬件层绑定加密凭证。
+    metadata:
+      category: security
+      masvs: MASVS-AUTH-2
+      cwe: "CWE-287: Improper Authentication"
+    pattern: $CTX.evaluatePolicy(...)
+
+  - id: ios-biometrics-biometry-any-swift
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到使用 .biometryAny 访问控制策略。若设备新增其他人的指纹/面容仍可解锁凭据；金融类应用建议升级为 .biometryCurrentSet。
+    metadata:
+      category: security
+      masvs: MASVS-AUTH-2
+      cwe: "CWE-287: Improper Authentication"
+    pattern-regex: '\.biometryAny\b'
+
+  # ============================================================================
+  # MASVS-CODE: Code Quality, Deserialization, Injection & Memory Safety (7 rules)
+  # ============================================================================
+  - id: ios-insecure-keyed-unarchiver-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到使用已废弃的不安全反序列化接口 NSKeyedUnarchiver.unarchiveObject 或关闭 requiresSecureCoding。请改用 unarchivedObject(ofClass:from:) 并启用 NSSecureCoding。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+    pattern-either:
+      - pattern: NSKeyedUnarchiver.unarchiveObject(...)
+      - pattern: $U.requiresSecureCoding = false
+
+  - id: ios-insecure-keyed-unarchiver-objc
+    languages: [c]
+    severity: ERROR
+    message: >
+      Objective-C 检测到不安全的 NSKeyedUnarchiver 反序列化，请改用 unarchivedObjectOfClass:fromData:error: 并启用 NSSecureCoding。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+    pattern-regex: 'unarchiveObjectWith(?:Data|File):|requiresSecureCoding\s*=\s*NO'
+
+  - id: ios-nspredicate-format-interpolation-swift
+    languages: [swift]
+    severity: WARNING
+    message: >
+      检测到在 NSPredicate(format:) 中直接使用 Swift 字符串插值拼接，可能导致 CoreData/Predicate 逻辑注入。请使用占位符 (%@, %K) 并通过 arguments 传参。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-943: Improper Neutralization of Special Elements in Data Query Logic"
+    pattern-regex: 'NSPredicate\(\s*format:\s*"[^"]*\\\([^)]+\)[^"]*"\s*\)'
+
+  - id: ios-unsafe-c-string-functions
+    languages: [c]
+    severity: WARNING
+    message: >
+      检测到 C/Objective-C 中使用无长度边界检查的危险字符串函数 (strcpy / strcat / sprintf / gets)，易导致栈或堆缓冲区溢出。请替换为 strlcpy / strlcat / snprintf。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-120: Buffer Copy without Checking Size of Input"
+    pattern-either:
+      - pattern: strcpy(...)
+      - pattern: strcat(...)
+      - pattern: sprintf(...)
+      - pattern: gets(...)
+
+  - id: ios-nslog-format-string-objc
+    languages: [c]
+    severity: WARNING
+    message: >
+      检测到 NSLog 第一参数直接传入变量而非格式化字面量，可能触发格式化字符串漏洞（信息泄露或崩溃）。请改用 NSLog(@"%@", var)。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-134: Use of Externally-Controlled Format String"
+    pattern-regex: '\bNSLog\(\s*[A-Za-z_][A-Za-z0-9_]*\s*\)'
+
+  - id: ios-swift-unsafe-bitcast-audit
+    languages: [swift]
+    severity: INFO
+    message: >
+      检测到使用 unsafeBitCast 进行绕过类型系统的底层强制转换，若操作不可信输入可能引发内存安全漏洞。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-704: Incorrect Type Conversion or Cast"
+    pattern: unsafeBitCast(...)
+
+  - id: ios-xmlparser-external-entities-swift
+    languages: [swift]
+    severity: ERROR
+    message: >
+      检测到 XMLParser 开启了 shouldResolveExternalEntities = true，处理不可信 XML 时存在 XXE（外部实体注入）与 SSRF/本地文件读取风险。
+    metadata:
+      category: security
+      masvs: MASVS-CODE-4
+      cwe: "CWE-611: Improper Restriction of XML External Entity Reference"
+    pattern: $PARSER.shouldResolveExternalEntities = true

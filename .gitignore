@@ -1,0 +1,40 @@
+# macOS & IDE
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# iOS Reverse Engineering & Pentest Artifacts (prevent accidental leak of sensitive targets)
+*.ipa
+*.dSYM/
+*.mobileprovision
+*.p12
+*.cer
+*.pem
+*.db
+*.sqlite
+*.sqlite3
+Payload/
+Headers/
+dump/
+reports/
+*.audit.json
+*.audit.md
+
+# Xcode & Build
+build/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/

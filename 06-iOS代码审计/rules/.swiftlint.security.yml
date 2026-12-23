@@ -1,0 +1,76 @@
+# SwiftLint Security Custom Ruleset (Aligned with OWASP MASVS v2)
+# Usage:
+#   swiftlint lint --config 06-iOS代码审计/rules/.swiftlint.security.yml
+
+excluded:
+  - Pods
+  - Carthage
+  - DerivedData
+  - .build
+
+custom_rules:
+  no_weak_hash_md5_sha1:
+    name: "Weak Hash Algorithm (MD5/SHA1)"
+    regex: '\b(?:CC_MD5|CC_SHA1|Insecure\.MD5|Insecure\.SHA1)\b'
+    message: "[MASVS-CRYPTO] Avoid MD5/SHA1 for security purposes; use CryptoKit SHA256/SHA512."
+    severity: warning
+
+  no_aes_ecb_mode:
+    name: "Insecure AES ECB Mode"
+    regex: '\bkCCOptionECBMode\b'
+    message: "[MASVS-CRYPTO] Do not use ECB mode; migrate to CryptoKit AES.GCM."
+    severity: error
+
+  no_weak_ciphers:
+    name: "Deprecated Weak Cipher"
+    regex: '\bkCCAlgorithm(?:DES|3DES|RC4|RC2)\b'
+    message: "[MASVS-CRYPTO] Avoid DES/3DES/RC4/RC2; use AES-256-GCM or ChaChaPoly."
+    severity: error
+
+  no_keychain_accessible_always:
+    name: "Overly Permissive Keychain Accessibility"
+    regex: '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b'
+    message: "[MASVS-STORAGE] Use kSecAttrAccessibleWhenUnlockedThisDeviceOnly instead of Always."
+    severity: error
+
+  no_file_protection_none:
+    name: "Disabled File Protection"
+    regex: '\b(?:FileProtectionType\.none|NSFileProtectionNone)\b'
+    message: "[MASVS-STORAGE] Do not disable file protection for sensitive data."
+    severity: warning
+
+  no_sensitive_appstorage:
+    name: "Sensitive Credential in @AppStorage"
+    regex: '@AppStorage\(\s*"[^"]*(?:password|passwd|token|secret|apikey|session|pin)[^"]*"\s*\)'
+    message: "[MASVS-STORAGE] @AppStorage uses plaintext UserDefaults; store credentials in Keychain."
+    severity: warning
+
+  no_deprecated_uiwebview:
+    name: "Deprecated UIWebView"
+    regex: '\bUIWebView\b'
+    message: "[MASVS-PLATFORM] UIWebView is deprecated; migrate to WKWebView."
+    severity: error
+
+  no_wkwebview_file_access:
+    name: "WKWebView Cross-Origin File Access"
+    regex: 'allow(?:Universal|File)AccessFromFileURLs'
+    message: "[MASVS-PLATFORM] Enabling file URL cross-origin access exposes sandbox files."
+    severity: error
+
+  no_disabled_tls_trust:
+    name: "Disabled TLS Certificate Verification"
+    regex: '\bDisabledTrustEvaluator\b'
+    message: "[MASVS-NETWORK] Never disable TLS certificate validation in production builds."
+    severity: error
+
+  no_insecure_keyed_unarchiver:
+    name: "Insecure NSKeyedUnarchiver"
+    regex: 'NSKeyedUnarchiver\.unarchiveObject\(|requiresSecureCoding\s*=\s*false'
+    message: "[MASVS-CODE] Use NSSecureCoding with unarchivedObject(ofClass:from:)."
+    severity: error
+
+  no_xxe_external_entities:
+    name: "XML External Entities Enabled"
+    regex: 'shouldResolveExternalEntities\s*=\s*true'
+    message: "[MASVS-CODE] Disable XMLParser.shouldResolveExternalEntities to prevent XXE."
+    severity: error
